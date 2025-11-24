@@ -1,87 +1,79 @@
 #!/bin/bash
 
-# run_tests.sh - Execute pytest and display results summary
-# Purpose: Validate that upgraded dependencies work correctly
+# run_tests.sh - Test Execution Script
+# This script runs pytest and produces a summary of results.
+#
+# Usage:
+#   ./run_tests.sh                # Run all tests
+#   ./run_tests.sh -v             # Verbose output
+#   ./run_tests.sh tests/test_imports.py  # Run specific test file
 
 set -e  # Exit on error
 
-echo "=================================================="
-echo "  Running Tests - Upgraded Dependencies"
-echo "=================================================="
-echo ""
+# Color output
+GREEN='\033[0;32m'
+BLUE='\033[0;34m'
+RED='\033[0;31m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
 
-# Check if virtual environment is activated
+# Check if venv is activated
 if [ -z "$VIRTUAL_ENV" ]; then
-    echo "⚠️  Virtual environment not detected!"
-    echo ""
-    echo "Attempting to activate..."
-    if [ -f "venv/bin/activate" ]; then
-        source venv/bin/activate
-        echo "✅ Virtual environment activated (Linux/Mac)"
-    elif [ -f "venv/Scripts/activate" ]; then
-        source venv/Scripts/activate
-        echo "✅ Virtual environment activated (Windows Git Bash)"
+    echo -e "${YELLOW}Warning: Virtual environment not activated.${NC}"
+    echo -e "${YELLOW}Attempting to activate .venv...${NC}"
+    if [ -d ".venv" ]; then
+        source .venv/bin/activate
     else
-        echo "❌ Could not find virtual environment"
-        echo "Please run ./setup.sh first"
+        echo -e "${RED}Error: Virtual environment not found. Run ./setup.sh first.${NC}"
         exit 1
     fi
-    echo ""
 fi
+
+echo -e "${BLUE}=====================================${NC}"
+echo -e "${BLUE}Running Test Suite${NC}"
+echo -e "${BLUE}=====================================${NC}"
+echo ""
 
 # Verify pytest is installed
 if ! command -v pytest &> /dev/null; then
-    echo "❌ pytest not found! Please run ./setup.sh first"
+    echo -e "${RED}Error: pytest not found. Run ./setup.sh first.${NC}"
     exit 1
 fi
 
-# Display test environment info
-echo "Test Environment:"
-echo "  Python: $(python --version)"
-echo "  pytest: $(pytest --version | head -n 1)"
+PYTEST_VERSION=$(pytest --version | awk '{print $2}')
+echo -e "${BLUE}pytest Version: ${PYTEST_VERSION}${NC}"
 echo ""
 
-# Run pytest with verbose output
-echo "=================================================="
-echo "  Executing Test Suite"
-echo "=================================================="
+# Run tests with arguments if provided
+TEST_ARGS="${@:-.}"  # Default to current directory if no args
+echo -e "${GREEN}Executing tests from: ${TEST_ARGS}${NC}"
 echo ""
 
-# Run tests and capture results
-pytest tests/ -v --tb=short --color=yes
-
-TEST_EXIT_CODE=$?
+# Run pytest and capture exit code
+pytest $TEST_ARGS --tb=short -v 2>&1 | tee test_results.log
+PYTEST_EXIT_CODE=$?
 
 echo ""
-echo "=================================================="
-echo "  Test Results Summary"
-echo "=================================================="
-echo ""
+echo -e "${BLUE}=====================================${NC}"
 
-if [ $TEST_EXIT_CODE -eq 0 ]; then
-    echo "✅ ALL TESTS PASSED"
+# Print summary
+if [ $PYTEST_EXIT_CODE -eq 0 ]; then
+    echo -e "${GREEN}✓ All tests passed!${NC}"
+    echo -e "${BLUE}=====================================${NC}"
     echo ""
-    echo "Verified components:"
-    echo "  ✅ Flask 3.1.0 - imports and runs"
-    echo "  ✅ requests 2.32.3 - HTTP client functional"
-    echo "  ✅ numpy 2.1.3 - array operations working"
-    echo "  ✅ pandas 2.2.3 - DataFrame operations working"
-    echo "  ✅ uvicorn 0.32.1 - ASGI server functional"
+    echo -e "${GREEN}Test Environment Summary:${NC}"
+    echo -e "  Python: $(python --version 2>&1)"
+    echo -e "  pytest: ${PYTEST_VERSION}"
+    echo -e "  Virtual Env: ${VIRTUAL_ENV}"
     echo ""
-    echo "🎉 Upgraded environment is fully functional!"
+    echo -e "${GREEN}Installed Packages:${NC}"
+    pip list | grep -E "Flask|requests|numpy|pandas|pytest|uvicorn"
 else
-    echo "❌ SOME TESTS FAILED"
+    echo -e "${RED}✗ Some tests failed (exit code: $PYTEST_EXIT_CODE)${NC}"
+    echo -e "${BLUE}=====================================${NC}"
     echo ""
-    echo "Please review the test output above for details."
-    echo "Common issues after upgrade:"
-    echo "  - NumPy dtype changes (1.x → 2.x)"
-    echo "  - Pandas deprecated methods (use pd.concat instead of append)"
-    echo "  - Flask blueprint registration updates"
-    echo ""
-    echo "See dependency_diff.md for migration guidance."
+    echo -e "${YELLOW}See test_results.log for details.${NC}"
 fi
 
 echo ""
-echo "=================================================="
-
-exit $TEST_EXIT_CODE
+exit $PYTEST_EXIT_CODE

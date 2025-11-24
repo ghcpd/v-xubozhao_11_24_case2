@@ -1,92 +1,82 @@
 #!/bin/bash
 
-# setup.sh - Install dependencies and prepare environment
-# Purpose: Automate the installation of upgraded Python dependencies
+# setup.sh - Environment Setup and Dependency Installation Script
+# This script creates a Python virtual environment and installs upgraded dependencies.
+# 
+# Usage:
+#   ./setup.sh                 # Creates venv in current directory
+#   ./setup.sh /custom/path    # Creates venv at custom location
 
 set -e  # Exit on error
 
-echo "=================================================="
-echo "  Backend Data Processing Project - Setup Script"
-echo "=================================================="
+# Color output for better readability
+GREEN='\033[0;32m'
+BLUE='\033[0;34m'
+YELLOW='\033[1;33m'
+NC='\033[0m' # No Color
+
+# Determine venv location
+VENV_PATH="${1:-.venv}"
+
+echo -e "${BLUE}=====================================${NC}"
+echo -e "${BLUE}Dependency Installation & Setup${NC}"
+echo -e "${BLUE}=====================================${NC}"
 echo ""
 
-# Check Python version
-echo "[1/5] Checking Python version..."
-PYTHON_VERSION=$(python --version 2>&1 | awk '{print $2}')
-PYTHON_MAJOR=$(echo $PYTHON_VERSION | cut -d. -f1)
-PYTHON_MINOR=$(echo $PYTHON_VERSION | cut -d. -f2)
-
-echo "      Found Python $PYTHON_VERSION"
-
-if [ "$PYTHON_MAJOR" -lt 3 ] || ([ "$PYTHON_MAJOR" -eq 3 ] && [ "$PYTHON_MINOR" -lt 10 ]); then
-    echo "      ❌ ERROR: Python 3.10+ is required!"
-    echo "      Current version: $PYTHON_VERSION"
+# Check if Python is available
+if ! command -v python3 &> /dev/null; then
+    echo -e "${YELLOW}Error: Python 3 is not installed${NC}"
     exit 1
 fi
 
-echo "      ✅ Python version compatible (3.10+ required)"
+PYTHON_VERSION=$(python3 --version | awk '{print $2}')
+echo -e "${BLUE}Python Version: ${PYTHON_VERSION}${NC}"
 echo ""
 
-# Check if virtual environment exists
-echo "[2/5] Checking for virtual environment..."
-if [ -d "venv" ]; then
-    echo "      ℹ️  Virtual environment 'venv' already exists"
-    echo "      To recreate, run: rm -rf venv && ./setup.sh"
+# Create virtual environment
+if [ ! -d "$VENV_PATH" ]; then
+    echo -e "${GREEN}[1/4] Creating Python virtual environment at ${VENV_PATH}...${NC}"
+    python3 -m venv "$VENV_PATH"
+    echo -e "${GREEN}      ✓ Virtual environment created${NC}"
 else
-    echo "      Creating virtual environment..."
-    python -m venv venv
-    echo "      ✅ Virtual environment created"
+    echo -e "${YELLOW}[1/4] Virtual environment already exists at ${VENV_PATH}${NC}"
 fi
-echo ""
 
 # Activate virtual environment
-echo "[3/5] Activating virtual environment..."
-if [ -f "venv/bin/activate" ]; then
-    source venv/bin/activate
-    echo "      ✅ Virtual environment activated (Linux/Mac)"
-elif [ -f "venv/Scripts/activate" ]; then
-    source venv/Scripts/activate
-    echo "      ✅ Virtual environment activated (Windows Git Bash)"
-else
-    echo "      ⚠️  Could not find activation script"
-    echo "      Please activate manually:"
-    echo "      - Linux/Mac: source venv/bin/activate"
-    echo "      - Windows: venv\\Scripts\\activate"
-fi
 echo ""
+echo -e "${GREEN}[2/4] Activating virtual environment...${NC}"
+source "$VENV_PATH/bin/activate"
+echo -e "${GREEN}      ✓ Virtual environment activated${NC}"
 
 # Upgrade pip
-echo "[4/5] Upgrading pip..."
-python -m pip install --upgrade pip > /dev/null 2>&1
-echo "      ✅ pip upgraded to latest version"
 echo ""
+echo -e "${GREEN}[3/4] Upgrading pip, setuptools, and wheel...${NC}"
+pip install --upgrade pip setuptools wheel --quiet
+echo -e "${GREEN}      ✓ Pip upgraded${NC}"
 
 # Install dependencies
-echo "[5/5] Installing dependencies from requirements.txt..."
 echo ""
-echo "      Package versions to be installed:"
-echo "      - Flask 3.1.0 (was 2.0.1)"
-echo "      - requests 2.32.3 (was 2.25.0)"
-echo "      - numpy 2.1.3 (was 1.19.5) [CRITICAL UPGRADE]"
-echo "      - pandas 2.2.3 (was 1.2.3)"
-echo "      - pytest 8.3.4 (was 6.2.2)"
-echo "      - uvicorn 0.32.1 (was 0.13.4)"
-echo ""
+echo -e "${GREEN}[4/4] Installing dependencies from requirements.txt...${NC}"
+if [ -f "requirements.txt" ]; then
+    pip install -r requirements.txt
+    echo ""
+    echo -e "${GREEN}      ✓ All dependencies installed${NC}"
+    echo ""
+    echo -e "${BLUE}Installed Packages:${NC}"
+    pip list
+else
+    echo -e "${YELLOW}Error: requirements.txt not found in current directory${NC}"
+    exit 1
+fi
 
-pip install -r requirements.txt
-
 echo ""
-echo "=================================================="
-echo "  ✅ Setup completed successfully!"
-echo "=================================================="
+echo -e "${GREEN}=====================================${NC}"
+echo -e "${GREEN}✓ Setup Complete!${NC}"
+echo -e "${GREEN}=====================================${NC}"
 echo ""
-echo "Next steps:"
-echo "  1. Activate the virtual environment (if not already active):"
-echo "     - Linux/Mac: source venv/bin/activate"
-echo "     - Windows: venv\\Scripts\\activate"
+echo -e "${BLUE}To activate the environment in future sessions, run:${NC}"
+echo -e "  source ${VENV_PATH}/bin/activate"
 echo ""
-echo "  2. Run tests to verify the installation:"
-echo "     ./run_tests.sh"
-echo ""
-echo "  3. Check dependency_diff.md for upgrade details"
+echo -e "${BLUE}To run tests:${NC}"
+echo -e "  ./run_tests.sh"
 echo ""
